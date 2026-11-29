@@ -54,7 +54,7 @@ skip = [
     
     { name = "core-foundation", version = "0.9.4" },
     { name = "getrandom", version = "0.3.4" },
-    { name = "cpufeatures", version = "0.2.17" },
+    { name = "syn", version = "2.0.119" },
 ]
 
 [sources]
