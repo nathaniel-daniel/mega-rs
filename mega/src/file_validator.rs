@@ -18,7 +18,7 @@ impl std::fmt::Display for FileValidationError {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         write!(
             f,
-            "file mac mismatch, expected {} but got {}",
+            "File mac mismatch, expected {} but got {}",
             HexSlice(&self.expected_mac),
             HexSlice(&self.actual_mac)
         )
@@ -45,6 +45,7 @@ pub struct FileValidator {
     file_key: FileKey,
     chunk_iter: ChunkIter,
     left_in_chunk: usize,
+    chunk_has_data: bool,
     file_mac: u128,
     chunk_mac: u128,
     buffer: [u8; 16],
@@ -66,6 +67,7 @@ impl FileValidator {
             file_key,
             chunk_iter,
             left_in_chunk,
+            chunk_has_data: false,
             file_mac: 0,
             chunk_mac,
             buffer: [0; 16],
@@ -76,6 +78,8 @@ impl FileValidator {
 
     /// Process a block
     fn process_block(&mut self, block: [u8; 16]) {
+        self.chunk_has_data = true;
+
         self.chunk_mac ^= u128::from_be_bytes(block);
         let mut chunk_mac_bytes = self.chunk_mac.to_be_bytes();
         aes_cbc_encrypt_u128(self.file_key.key, &mut chunk_mac_bytes);
@@ -96,6 +100,7 @@ impl FileValidator {
 
         // Reset chunk state.
         self.chunk_mac = create_chunk_mac(&self.file_key);
+        self.chunk_has_data = false;
         // ChunkIter is infinite.
         let (_, left_in_chunk) = self.chunk_iter.next().unwrap();
         // This can only fail when a usize is a u16.
@@ -109,7 +114,7 @@ impl FileValidator {
     /// # Panics
     /// Panics if finish has already been called.
     pub fn feed(&mut self, mut input: &[u8]) {
-        assert!(!self.done, "cannot feed a completed file validator");
+        assert!(!self.done, "Cannot feed a completed file validator");
 
         if self.buffer_end != 0 {
             // Try to complete the buffer and process the block.
@@ -148,7 +153,7 @@ impl FileValidator {
     /// # Panics
     /// Panics if finish has already been called.
     pub fn finish(&mut self) -> Result<(), FileValidationError> {
-        assert!(!self.done, "cannot finish a completed file validator");
+        assert!(!self.done, "Cannot finish a completed file validator");
         self.done = true;
 
         if self.buffer_end != 0 {
@@ -157,10 +162,14 @@ impl FileValidator {
             self.process_block(self.buffer);
         }
 
-        let mut file_mac = self.file_mac ^ self.chunk_mac;
-        let mut file_mac_bytes = file_mac.to_be_bytes();
-        aes_cbc_encrypt_u128(self.file_key.key, &mut file_mac_bytes);
-        file_mac = u128::from_be_bytes(file_mac_bytes);
+        let mut file_mac = self.file_mac;
+        if self.chunk_has_data {
+            file_mac ^= self.chunk_mac;
+
+            let mut file_mac_bytes = file_mac.to_be_bytes();
+            aes_cbc_encrypt_u128(self.file_key.key, &mut file_mac_bytes);
+            file_mac = u128::from_be_bytes(file_mac_bytes);
+        }
 
         let file_mac_bytes = file_mac.to_be_bytes();
         let file_mac_u32_0 = u32::from_be_bytes(file_mac_bytes[..4].try_into().unwrap());
