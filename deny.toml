@@ -53,6 +53,7 @@ skip = [
     # { name = "windows-sys", version = "0" },
     
     { name = "core-foundation", version = "0.9.4" },
+    { name = "getrandom", version = "0.3.4" },
     { name = "syn", version = "2.0.119" },
 ]
 
@@ -61,5 +62,5 @@ unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = [ "https://github.com/rust-lang/crates.io-index" ]
 allow-git = [
-    # "https://github.com/nathaniel-daniel/nd-util-rs",
+    "https://github.com/nathaniel-daniel/nd-util-rs",
 ]
