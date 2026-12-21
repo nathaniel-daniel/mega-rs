@@ -30,6 +30,7 @@ pub use self::types::FileOrFolderKey;
 pub use self::types::FolderKey;
 pub use self::types::FolderKeyParseError;
 pub use self::types::GetAttributesResponse;
+pub use self::types::NodeIdStr;
 pub use self::types::Response;
 pub use self::types::ResponseData;
 pub use url::Url;
@@ -106,7 +107,7 @@ mod test {
 
     #[test]
     fn parse_file_key() {
-        let file_key: FileKey = TEST_FILE_KEY.parse().expect("failed to parse file key");
+        let file_key: FileKey = TEST_FILE_KEY.parse().expect("Failed to parse file key");
         assert!(
             file_key.key == TEST_FILE_KEY_KEY_DECODED,
             "{:?} (actual) != {:?} (expected)",
@@ -129,7 +130,7 @@ mod test {
 
     #[test]
     fn parse_folder_key() {
-        let folder_key: FolderKey = TEST_FOLDER_KEY.parse().expect("failed to parse folder key");
+        let folder_key: FolderKey = TEST_FOLDER_KEY.parse().expect("Failed to parse folder key");
         assert!(folder_key.0 == TEST_FOLDER_KEY_DECODED);
     }
 
@@ -150,27 +151,27 @@ mod test {
         let mut response = client
             .execute_commands(&commands, None)
             .await
-            .expect("failed to execute commands");
+            .expect("Failed to execute commands");
         assert!(response.len() == 1);
         let response = response.swap_remove(0);
-        let response = response.into_result().expect("response was an error");
+        let response = response.into_result().expect("Response was an error");
         let response = match response {
             ResponseData::GetAttributes(response) => response,
-            _ => panic!("unexpected response"),
+            _ => panic!("Unexpected response"),
         };
         let download_url = response
             .download_url
             .as_ref()
-            .expect("missing download url");
+            .expect("Missing download url");
 
         let mut response = client
             .client
             .get(download_url.as_str())
             .send()
             .await
-            .expect("failed to send")
+            .expect("Failed to send")
             .error_for_status()
-            .expect("invalid status");
+            .expect("Invalid status");
         let mut cipher = Aes128Ctr128BE::new(
             &file_key.key.to_be_bytes().into(),
             &file_key.iv.to_be_bytes().into(),
@@ -178,7 +179,7 @@ mod test {
 
         let mut output = Vec::new();
         let mut validator = FileValidator::new(file_key.clone());
-        while let Some(chunk) = response.chunk().await.expect("failed to get chunk") {
+        while let Some(chunk) = response.chunk().await.expect("Failed to get chunk") {
             let old_len = output.len();
             output.extend(&chunk);
             cipher.apply_keystream(&mut output[old_len..]);
@@ -186,6 +187,6 @@ mod test {
         assert!(output == TEST_FILE_BYTES);
 
         validator.feed(&output);
-        validator.finish().expect("validation failed");
+        validator.finish().expect("Validation failed");
     }
 }

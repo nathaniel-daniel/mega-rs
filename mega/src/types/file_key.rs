@@ -110,8 +110,8 @@ impl std::fmt::Display for FileKey {
         let mut buffer = [0; BASE64_LEN];
         let encoded_len = URL_SAFE_NO_PAD
             .encode_slice(self.to_encoded_bytes(), &mut buffer)
-            .expect("output buffer should never be too small");
-        let value = std::str::from_utf8(&buffer[..encoded_len]).expect("output should be utf8");
+            .expect("Output buffer should never be too small");
+        let value = std::str::from_utf8(&buffer[..encoded_len]).expect("Output should be utf8");
 
         f.write_str(value)
     }
@@ -144,7 +144,7 @@ mod test {
             meta_mac: TEST_FILE_META_MAC_DECODED,
         };
         let file_key_str = file_key.to_string();
-        let new_file_key: FileKey = file_key_str.parse().expect("failed to parse");
+        let new_file_key: FileKey = file_key_str.parse().expect("Failed to parse");
         assert!(file_key.key == new_file_key.key);
         assert!(file_key.iv == new_file_key.iv);
         assert!(file_key.meta_mac == new_file_key.meta_mac);

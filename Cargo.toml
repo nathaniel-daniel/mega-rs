@@ -12,3 +12,9 @@ codegen-units = 1
 opt-level = 3
 panic = "abort"
 strip = "symbols"
+
+[patch.crates-io]
+tinystr = { git = "https://github.com/nathaniel-daniel/icu4x", branch = "tiny-str-hash" }
+yoke = { git = "https://github.com/nathaniel-daniel/icu4x", branch = "tiny-str-hash" }
+zerofrom = { git = "https://github.com/nathaniel-daniel/icu4x", branch = "tiny-str-hash" }
+zerovec = { git = "https://github.com/nathaniel-daniel/icu4x", branch = "tiny-str-hash" }

@@ -4,6 +4,7 @@ pub use self::model::NodeKind;
 use mega::EasyFileDownloadReader;
 use mega::FileOrFolderKey;
 use mega::FolderKey;
+use mega::NodeIdStr;
 use mega::ParsedMegaUrl;
 use mega::Url;
 use pyo3::exceptions::PyRuntimeError;
@@ -65,8 +66,7 @@ pub struct Node {
     pub public_id: Option<String>,
 
     /// The id of a node.
-    #[pyo3(get)]
-    pub id: Option<String>,
+    pub id: Option<NodeIdStr>,
 
     #[pyo3(get)]
     pub name: String,
@@ -88,6 +88,11 @@ pub struct Node {
 
 #[pymethods]
 impl Node {
+    #[getter]
+    pub fn get_id(&self) -> Option<&str> {
+        self.id.as_deref()
+    }
+
     #[getter]
     pub fn key(&self) -> String {
         self.key.to_string()
@@ -141,12 +146,10 @@ impl Node {
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct FolderEntry {
     /// The id of the node
-    #[pyo3(get)]
-    pub id: String,
+    pub id: NodeIdStr,
 
     /// The id of the parent node
-    #[pyo3(get)]
-    pub parent_id: String,
+    pub parent_id: NodeIdStr,
 
     /// The name of the node
     #[pyo3(get)]
@@ -162,6 +165,16 @@ pub struct FolderEntry {
 
 #[pymethods]
 impl FolderEntry {
+    #[getter]
+    fn get_id(&self) -> &str {
+        self.id.as_str()
+    }
+
+    #[getter]
+    fn get_parent_id(&self) -> &str {
+        self.parent_id.as_str()
+    }
+
     #[getter]
     pub fn get_type(&self) -> &'static str {
         self.kind.as_str()
@@ -186,11 +199,11 @@ impl FolderEntry {
             .map_err(|error| PyRuntimeError::new_err(error.to_string()))?;
         let folder_url = url
             .as_folder_url()
-            .ok_or_else(|| PyRuntimeError::new_err("parent is not a folder url"))?;
+            .ok_or_else(|| PyRuntimeError::new_err("Parent is not a folder url"))?;
 
         Ok(Node {
             public_id: None,
-            id: Some(self.id.clone()),
+            id: Some(self.id),
             name: self.name.clone(),
 
             key: self.key.clone(),
@@ -285,10 +298,7 @@ impl Client {
                         })
                         .map_err(|error| PyRuntimeError::new_err(error.to_string()))?;
                     let mut key_map = HashMap::new();
-                    key_map.insert(
-                        fetch_nodes_response.nodes[0].id.clone(),
-                        folder_url.folder_key,
-                    );
+                    key_map.insert(fetch_nodes_response.nodes[0].id, folder_url.folder_key);
 
                     let node_entry = fetch_nodes_response
                         .nodes
@@ -314,7 +324,7 @@ impl Client {
 
                     Ok(Node {
                         public_id: None,
-                        id: Some(node_entry.id.clone()),
+                        id: Some(node_entry.id),
                         name: decoded_attributes.name,
 
                         key: node_key,
@@ -333,15 +343,12 @@ impl Client {
                         })
                         .map_err(|error| PyRuntimeError::new_err(error.to_string()))?;
                     let mut key_map = HashMap::new();
-                    key_map.insert(
-                        fetch_nodes_response.nodes[0].id.clone(),
-                        folder_url.folder_key,
-                    );
+                    key_map.insert(fetch_nodes_response.nodes[0].id, folder_url.folder_key);
 
                     let folder_entry = fetch_nodes_response
                         .nodes
                         .first()
-                        .ok_or_else(|| PyRuntimeError::new_err("missing files"))?;
+                        .ok_or_else(|| PyRuntimeError::new_err("Missing files"))?;
 
                     let decoded_attributes = folder_entry
                         .decode_attributes(&key_map)
@@ -349,7 +356,7 @@ impl Client {
 
                     Ok(Node {
                         public_id: Some(folder_url.folder_id.clone()),
-                        id: Some(folder_entry.id.clone()),
+                        id: Some(folder_entry.id),
                         name: decoded_attributes.name,
 
                         key: folder_url.folder_key.into(),
@@ -368,14 +375,20 @@ impl Client {
     pub fn get_file(
         &self,
         url: Option<&str>,
-        mut node_id: Option<String>,
+        node_id: Option<String>,
         key: Option<&str>,
     ) -> PyResult<Node> {
+        let mut node_id = node_id
+            .as_deref()
+            .map(NodeIdStr::try_from_str)
+            .transpose()
+            .map_err(|_error| PyValueError::new_err("Invalid node_id"))?;
+
         let tokio_rt = get_tokio_rt()?;
 
         if url.is_some() && node_id.is_some() {
             return Err(PyValueError::new_err(
-                "url and node_id are mutually exclusive",
+                "Url and node_id are mutually exclusive",
             ));
         }
 
@@ -394,17 +407,17 @@ impl Client {
                 ParsedMegaUrl::Folder(folder_url) => {
                     let child_data = folder_url.child_data.ok_or_else(|| {
                         PyValueError::new_err(
-                            "folder urls without child data are currently unsupported",
+                            "Folder urls without child data are currently unsupported",
                         )
                     })?;
                     if !child_data.is_file {
                         return Err(PyValueError::new_err(
-                            "folder urls with folder child data are currently unsupported",
+                            "Folder urls with folder child data are currently unsupported",
                         ));
                     }
 
                     if node_id.is_none() {
-                        node_id = Some(child_data.node_id.clone());
+                        node_id = Some(child_data.node_id);
                     }
 
                     reference_node_id = Some(folder_url.folder_id);
@@ -428,7 +441,7 @@ impl Client {
                     builder.public_node_id(public_node_id);
                 }
                 if let Some(node_id) = node_id.as_ref() {
-                    builder.node_id(node_id);
+                    builder.node_id(node_id.as_str());
                 }
                 if let Some(reference_node_id) = reference_node_id.clone() {
                     builder.reference_node_id(reference_node_id);
@@ -442,7 +455,7 @@ impl Client {
 
         Ok(Node {
             public_id: public_file_id,
-            id: node_id.map(|value| value.to_string()),
+            id: node_id,
             name: decoded_attributes.name,
 
             key: file_key.into(),
@@ -461,7 +474,7 @@ impl Client {
         let file_key = file
             .key
             .as_file_key()
-            .ok_or_else(|| PyRuntimeError::new_err("node is a folder"))?;
+            .ok_or_else(|| PyRuntimeError::new_err("Node is a folder"))?;
 
         let reader = tokio_rt.block_on(async {
             let mut builder = mega::EasyGetAttributesBuilder::new();
@@ -470,7 +483,7 @@ impl Client {
                 builder.public_node_id(public_id);
             }
             if let Some(id) = file.id.as_ref() {
-                builder.node_id(id);
+                builder.node_id(id.as_str());
             }
             if let Some(parent_public_id) = file.parent_public_id.clone() {
                 builder.reference_node_id(parent_public_id);
@@ -483,7 +496,7 @@ impl Client {
                 .map_err(|error| PyRuntimeError::new_err(error.to_string()))?;
             let download_url = attributes
                 .download_url
-                .ok_or_else(|| PyRuntimeError::new_err("missing download url"))?;
+                .ok_or_else(|| PyRuntimeError::new_err("Missing download url"))?;
 
             let reader = self
                 .client
@@ -520,7 +533,7 @@ impl Client {
             })
             .map_err(|error| PyRuntimeError::new_err(error.to_string()))?;
         let mut key_map = HashMap::new();
-        key_map.insert(fetch_nodes_response.nodes[0].id.clone(), parent_key);
+        key_map.insert(fetch_nodes_response.nodes[0].id, parent_key);
 
         let mut items = Vec::new();
         for node in fetch_nodes_response.nodes.into_iter() {
@@ -569,7 +582,7 @@ impl FileDownload {
                 Some(size) => {
                     buffer.reserve(size);
                     (&mut self.reader)
-                        .take(u64::try_from(size).expect("usize is larger than a u64"))
+                        .take(u64::try_from(size).expect("Usize is larger than a u64"))
                         .read_to_end(&mut buffer)
                         .await?;
                 }

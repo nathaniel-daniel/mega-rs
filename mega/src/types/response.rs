@@ -9,6 +9,7 @@ use cbc::cipher::BlockModeDecrypt;
 use cbc::cipher::KeyInit;
 use cbc::cipher::KeyIvInit;
 use std::collections::HashMap;
+use tinystr::TinyAsciiStr;
 use url::Url;
 
 type Aes128CbcDec = cbc::Decryptor<aes::Aes128>;
@@ -206,6 +207,8 @@ impl FetchNodesNodeKind {
     }
 }
 
+pub type NodeIdStr = TinyAsciiStr<8>;
+
 /// A FetchNodes Node
 #[derive(Debug, serde::Serialize, serde:: Deserialize)]
 pub struct FetchNodesNode {
@@ -215,7 +218,7 @@ pub struct FetchNodesNode {
 
     /// The id of the node
     #[serde(rename = "h")]
-    pub id: String,
+    pub id: NodeIdStr,
 
     /// The key of the node.
     ///
@@ -225,7 +228,7 @@ pub struct FetchNodesNode {
 
     /// The id of the parent node
     #[serde(rename = "p")]
-    pub parent_id: String,
+    pub parent_id: NodeIdStr,
 
     /// The kind of the node
     #[serde(rename = "t")]
@@ -258,7 +261,7 @@ impl FetchNodesNode {
     /// Decrypt and get the key.
     pub fn decrypt_key(
         &self,
-        key_map: &HashMap<String, FolderKey>,
+        key_map: &HashMap<NodeIdStr, FolderKey>,
     ) -> Result<FileOrFolderKey, DecodeAttributesError> {
         let (key, folder_key) = self
             .key
@@ -304,7 +307,7 @@ impl FetchNodesNode {
     /// Decode the encoded attributes.
     pub fn decode_attributes(
         &self,
-        key_map: &HashMap<String, FolderKey>,
+        key_map: &HashMap<NodeIdStr, FolderKey>,
     ) -> Result<FileAttributes, DecodeAttributesError> {
         let key = self.decrypt_key(key_map)?;
         decode_attributes(&self.encoded_attributes, key.key())

@@ -1,8 +1,10 @@
 use anyhow::Context;
 use anyhow::ensure;
 use clap::Parser;
+use mega::NodeIdStr;
 use mega::Url;
 use std::collections::HashMap;
+use std::collections::HashSet;
 use std::path::Path;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -34,7 +36,7 @@ fn path_ends_with_sep(path: &Path) -> bool {
 struct DownloadFileArgs {
     file_key: mega::FileKey,
     public_node_id: Option<String>,
-    node_id: Option<String>,
+    node_id: Option<NodeIdStr>,
     reference_node_id: Option<String>,
 }
 
@@ -49,7 +51,7 @@ async fn download_file(
         builder.public_node_id(public_node_id);
     }
     if let Some(node_id) = args.node_id {
-        builder.node_id(node_id);
+        builder.node_id(node_id.as_str());
     }
     if let Some(reference_node_id) = args.reference_node_id {
         builder.reference_node_id(reference_node_id);
@@ -58,14 +60,14 @@ async fn download_file(
     let attributes = client
         .get_attributes(builder)
         .await
-        .context("failed to get attributes")?;
+        .context("Failed to get attributes")?;
     let decoded_attributes = attributes
         .decode_attributes(args.file_key.key)
-        .context("failed to decode attributes")?;
+        .context("Failed to decode attributes")?;
     let download_url = attributes
         .download_url
         .as_ref()
-        .context("missing download url")?;
+        .context("Missing download url")?;
 
     let output = match output.as_ref() {
         Some(output) => {
@@ -80,7 +82,7 @@ async fn download_file(
 
     if tokio::fs::try_exists(&output)
         .await
-        .with_context(|| format!("failed to check if \"{}\" exists", output.display()))?
+        .with_context(|| format!("Failed to check if \"{}\" exists", output.display()))?
     {
         let file_key = args.file_key.clone();
         let output = output.clone();
@@ -113,7 +115,7 @@ async fn download_file(
     let temp_output = output.with_added_extension("temp");
     let mut output_file = File::create(&temp_output)
         .await
-        .with_context(|| format!("failed to open \"{}\"", temp_output.display()))?;
+        .with_context(|| format!("Failed to open \"{}\"", temp_output.display()))?;
     let mut reader = client
         .download_file(&args.file_key, download_url.as_str())
         .await
@@ -123,7 +125,7 @@ async fn download_file(
     let progress_bar_style_template = "[Time = {elapsed_precise} | ETA = {eta_precise} | Speed = {bytes_per_sec}] {wide_bar} {bytes}/{total_bytes}";
     let progress_bar_style = indicatif::ProgressStyle::default_bar()
         .template(progress_bar_style_template)
-        .expect("invalid progress bar style template");
+        .expect("Invalid progress bar style template");
     progress_bar.set_style(progress_bar_style);
 
     let progress_bar_tick_handle = {
@@ -153,15 +155,15 @@ async fn download_file(
 #[derive(Debug)]
 struct DownloadFolderArgs {
     root_folder_name: String,
-    root_folder_id: String,
+    root_folder_id: NodeIdStr,
     reference_node_id: String,
-    children: HashMap<String, Vec<DownloadFolderArgsChild>>,
+    children: HashMap<NodeIdStr, Vec<DownloadFolderArgsChild>>,
 }
 
 #[derive(Debug)]
 struct DownloadFolderArgsChild {
     name: String,
-    id: String,
+    id: NodeIdStr,
     key: mega::FileOrFolderKey,
 }
 
@@ -184,11 +186,11 @@ async fn download_folder(
     let temp_output = output.with_added_extension("temp");
     tokio::fs::create_dir_all(&temp_output)
         .await
-        .context("failed to create temp folder")?;
+        .context("Failed to create temp folder")?;
 
     let mut id_to_path = HashMap::new();
-    id_to_path.insert(args.root_folder_id.clone(), temp_output.clone());
-    let mut stack = vec![args.root_folder_id.clone()];
+    id_to_path.insert(args.root_folder_id, temp_output.clone());
+    let mut stack = vec![args.root_folder_id];
     while let Some(parent_node_id) = stack.pop() {
         let children = match args.children.remove(&parent_node_id) {
             Some(children) => children,
@@ -198,7 +200,7 @@ async fn download_folder(
         };
         let parent_path = id_to_path
             .get(&parent_node_id)
-            .context("missing parent path")?
+            .context("Missing parent path")?
             .clone();
 
         for child in children.into_iter() {
@@ -227,7 +229,7 @@ async fn download_folder(
                 mega::FileOrFolderKey::Folder(_key) => {
                     tokio::fs::create_dir_all(&node_path).await?;
 
-                    id_to_path.insert(child.id.clone(), node_path);
+                    id_to_path.insert(child.id, node_path);
                     stack.push(child.id);
                     continue;
                 }
@@ -249,7 +251,7 @@ async fn download_folder(
 
     tokio::fs::rename(&temp_output, &output)
         .await
-        .context("failed to rename temp folder")?;
+        .context("Failed to rename temp folder")?;
 
     Ok(())
 }
@@ -287,50 +289,52 @@ async fn parse_input_arg(
                 let fetch_nodes_response = client
                     .fetch_nodes(Some(&folder_url.folder_id), true)
                     .await?;
+                // The root is the node whose parent is not part of the listing, or is its own parent.
+                let node_ids_set: HashSet<_> = fetch_nodes_response
+                    .nodes
+                    .iter()
+                    .map(|node| node.id.as_str())
+                    .collect();
+                let root_node = fetch_nodes_response
+                    .nodes
+                    .iter()
+                    .find(|node| {
+                        node.parent_id == node.id || !node_ids_set.contains(&*node.parent_id)
+                    })
+                    .context("Missing root folder node entry")?;
                 let mut key_map = HashMap::new();
-                key_map.insert(
-                    fetch_nodes_response.nodes[0].id.clone(),
-                    folder_url.folder_key,
-                );
+                key_map.insert(root_node.id, folder_url.folder_key);
 
                 let child_data = match folder_url.child_data.as_ref() {
                     Some(child_data) => child_data,
                     None => {
+                        let root_folder_name = root_node
+                            .decode_attributes(&key_map)
+                            .context("Failed to decode root folder attributes")?
+                            .name;
                         let mut children = HashMap::with_capacity(fetch_nodes_response.nodes.len());
-                        let mut root_folder_name = None;
-                        let mut root_folder_id = None;
                         for node_entry in fetch_nodes_response.nodes.iter() {
+                            if node_entry.id == root_node.id {
+                                continue;
+                            }
                             let node_decoded_attributes = node_entry
                                 .decode_attributes(&key_map)
                                 .context("Failed to decode attributes")?;
-
-                            let (root_id, _) = node_entry
-                                .key
-                                .split_once(':')
-                                .context("Invalid key format")?;
-                            if root_id == node_entry.id {
-                                ensure!(root_folder_name.is_none());
-                                root_folder_name = Some(node_decoded_attributes.name);
-                                root_folder_id = Some(root_id.to_string());
-                                continue;
-                            }
                             let key = node_entry.decrypt_key(&key_map)?;
 
                             children
-                                .entry(node_entry.parent_id.clone())
+                                .entry(node_entry.parent_id)
                                 .or_insert(Vec::new())
                                 .push(DownloadFolderArgsChild {
                                     name: node_decoded_attributes.name,
-                                    id: node_entry.id.clone(),
+                                    id: node_entry.id,
                                     key,
                                 });
                         }
 
                         return Ok(DownloadType::Folder(DownloadFolderArgs {
-                            root_folder_name: root_folder_name
-                                .context("Missing root folder node entry")?,
-                            root_folder_id: root_folder_id
-                                .context("Missing root folder node entry")?,
+                            root_folder_name,
+                            root_folder_id: root_node.id,
                             reference_node_id: folder_url.folder_id.clone(),
                             children,
                         }));
@@ -351,12 +355,12 @@ async fn parse_input_arg(
                     .take_file_key()
                     .context("Folder downloads are currently unsupported")?;
 
-                node_id = Some(child_data.node_id.to_string());
+                node_id = Some(child_data.node_id);
                 file_key = Some(node_key.clone());
             }
         }
     } else {
-        node_id = Some(input.to_string());
+        node_id = Some(NodeIdStr::try_from_str(input).context("Invalid node id")?);
     };
 
     let file_key = options_file_key.or(file_key).context("Missing file key")?;
