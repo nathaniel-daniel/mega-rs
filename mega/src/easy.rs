@@ -345,7 +345,7 @@ mod test {
             .await
             .expect("Failed to fetch nodes");
         let mut key_map = HashMap::new();
-        key_map.insert(response.nodes[0].id.clone(), folder_key);
+        key_map.insert(response.nodes[0].id, folder_key);
         assert!(response.nodes.len() == 3);
         let file_attributes = response
             .nodes
