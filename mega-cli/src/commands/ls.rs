@@ -112,7 +112,7 @@ pub async fn exec(client: &mega::EasyClient, options: &Options) -> anyhow::Resul
     }
 
     let mut key_map = HashMap::new();
-    key_map.insert(response.nodes[0].id.clone(), parsed_url.folder_key);
+    key_map.insert(response.nodes[0].id, parsed_url.folder_key);
     let mut entries = Vec::with_capacity(response.nodes.len());
     for node in response.nodes.iter() {
         if let Some(parent_id) = parent_id
@@ -126,7 +126,7 @@ pub async fn exec(client: &mega::EasyClient, options: &Options) -> anyhow::Resul
         let decoded_attributes = node.decode_attributes(&key_map)?;
 
         if node.is_dir() {
-            key_map.insert(node.id.clone(), parsed_url.folder_key);
+            key_map.insert(node.id, parsed_url.folder_key);
         }
 
         let kind_str = match node.kind {
@@ -143,10 +143,10 @@ pub async fn exec(client: &mega::EasyClient, options: &Options) -> anyhow::Resul
         });
 
         entries.push(Entry {
-            id: node.id.clone(),
+            id: node.id,
             name: decoded_attributes.name,
             kind: node.kind,
-            parent_id: node.parent_id.clone(),
+            parent_id: node.parent_id,
             key,
             public_url,
         });

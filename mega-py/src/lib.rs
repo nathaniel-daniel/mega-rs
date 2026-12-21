@@ -203,7 +203,7 @@ impl FolderEntry {
 
         Ok(Node {
             public_id: None,
-            id: Some(self.id.clone()),
+            id: Some(self.id),
             name: self.name.clone(),
 
             key: self.key.clone(),
@@ -299,7 +299,7 @@ impl Client {
                         .map_err(|error| PyRuntimeError::new_err(error.to_string()))?;
                     let mut key_map = HashMap::new();
                     key_map.insert(
-                        fetch_nodes_response.nodes[0].id.clone(),
+                        fetch_nodes_response.nodes[0].id,
                         folder_url.folder_key,
                     );
 
@@ -327,7 +327,7 @@ impl Client {
 
                     Ok(Node {
                         public_id: None,
-                        id: Some(node_entry.id.clone()),
+                        id: Some(node_entry.id),
                         name: decoded_attributes.name,
 
                         key: node_key,
@@ -347,7 +347,7 @@ impl Client {
                         .map_err(|error| PyRuntimeError::new_err(error.to_string()))?;
                     let mut key_map = HashMap::new();
                     key_map.insert(
-                        fetch_nodes_response.nodes[0].id.clone(),
+                        fetch_nodes_response.nodes[0].id,
                         folder_url.folder_key,
                     );
 
@@ -362,7 +362,7 @@ impl Client {
 
                     Ok(Node {
                         public_id: Some(folder_url.folder_id.clone()),
-                        id: Some(folder_entry.id.clone()),
+                        id: Some(folder_entry.id),
                         name: decoded_attributes.name,
 
                         key: folder_url.folder_key.into(),
@@ -539,7 +539,7 @@ impl Client {
             })
             .map_err(|error| PyRuntimeError::new_err(error.to_string()))?;
         let mut key_map = HashMap::new();
-        key_map.insert(fetch_nodes_response.nodes[0].id.clone(), parent_key);
+        key_map.insert(fetch_nodes_response.nodes[0].id, parent_key);
 
         let mut items = Vec::new();
         for node in fetch_nodes_response.nodes.into_iter() {

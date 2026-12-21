@@ -189,8 +189,8 @@ async fn download_folder(
         .context("Failed to create temp folder")?;
 
     let mut id_to_path = HashMap::new();
-    id_to_path.insert(args.root_folder_id.clone(), temp_output.clone());
-    let mut stack = vec![args.root_folder_id.clone()];
+    id_to_path.insert(args.root_folder_id, temp_output.clone());
+    let mut stack = vec![args.root_folder_id];
     while let Some(parent_node_id) = stack.pop() {
         let children = match args.children.remove(&parent_node_id) {
             Some(children) => children,
@@ -229,7 +229,7 @@ async fn download_folder(
                 mega::FileOrFolderKey::Folder(_key) => {
                     tokio::fs::create_dir_all(&node_path).await?;
 
-                    id_to_path.insert(child.id.clone(), node_path);
+                    id_to_path.insert(child.id, node_path);
                     stack.push(child.id);
                     continue;
                 }
@@ -303,7 +303,7 @@ async fn parse_input_arg(
                     })
                     .context("Missing root folder node entry")?;
                 let mut key_map = HashMap::new();
-                key_map.insert(root_node.id.clone(), folder_url.folder_key);
+                key_map.insert(root_node.id, folder_url.folder_key);
 
                 let child_data = match folder_url.child_data.as_ref() {
                     Some(child_data) => child_data,
@@ -323,18 +323,18 @@ async fn parse_input_arg(
                             let key = node_entry.decrypt_key(&key_map)?;
 
                             children
-                                .entry(node_entry.parent_id.clone())
+                                .entry(node_entry.parent_id)
                                 .or_insert(Vec::new())
                                 .push(DownloadFolderArgsChild {
                                     name: node_decoded_attributes.name,
-                                    id: node_entry.id.clone(),
+                                    id: node_entry.id,
                                     key,
                                 });
                         }
 
                         return Ok(DownloadType::Folder(DownloadFolderArgs {
                             root_folder_name,
-                            root_folder_id: root_node.id.clone(),
+                            root_folder_id: root_node.id,
                             reference_node_id: folder_url.folder_id.clone(),
                             children,
                         }));
