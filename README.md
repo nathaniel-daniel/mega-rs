@@ -13,13 +13,13 @@ This library contains a simple CLI.
 ### Download a File
 
 ```bash
-mega-cli get "<file-url>"
+mega get "<file-url>"
 ```
 
 ### List a Folder
 
 ```bash
-mega-cli ls "<folder-url>"
+mega ls "<folder-url>"
 ```
 
 ## Python Binding
