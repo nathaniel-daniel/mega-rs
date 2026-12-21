@@ -3,6 +3,7 @@ use anyhow::ensure;
 use clap::Parser;
 use mega::Url;
 use std::collections::HashMap;
+use std::collections::HashSet;
 use std::path::Path;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -287,33 +288,37 @@ async fn parse_input_arg(
                 let fetch_nodes_response = client
                     .fetch_nodes(Some(&folder_url.folder_id), true)
                     .await?;
+                // The root is the node whose parent is not part of the listing, or is its own parent.
+                let node_ids_set: HashSet<_> = fetch_nodes_response
+                    .nodes
+                    .iter()
+                    .map(|node| node.id.as_str())
+                    .collect();
+                let root_node = fetch_nodes_response
+                    .nodes
+                    .iter()
+                    .find(|node| {
+                        node.parent_id == node.id || !node_ids_set.contains(&*node.parent_id)
+                    })
+                    .context("Missing root folder node entry")?;
                 let mut key_map = HashMap::new();
-                key_map.insert(
-                    fetch_nodes_response.nodes[0].id.clone(),
-                    folder_url.folder_key,
-                );
+                key_map.insert(root_node.id.clone(), folder_url.folder_key);
 
                 let child_data = match folder_url.child_data.as_ref() {
                     Some(child_data) => child_data,
                     None => {
+                        let root_folder_name = root_node
+                            .decode_attributes(&key_map)
+                            .context("Failed to decode root folder attributes")?
+                            .name;
                         let mut children = HashMap::with_capacity(fetch_nodes_response.nodes.len());
-                        let mut root_folder_name = None;
-                        let mut root_folder_id = None;
                         for node_entry in fetch_nodes_response.nodes.iter() {
+                            if node_entry.id == root_node.id {
+                                continue;
+                            }
                             let node_decoded_attributes = node_entry
                                 .decode_attributes(&key_map)
                                 .context("Failed to decode attributes")?;
-
-                            let (root_id, _) = node_entry
-                                .key
-                                .split_once(':')
-                                .context("Invalid key format")?;
-                            if root_id == node_entry.id {
-                                ensure!(root_folder_name.is_none());
-                                root_folder_name = Some(node_decoded_attributes.name);
-                                root_folder_id = Some(root_id.to_string());
-                                continue;
-                            }
                             let key = node_entry.decrypt_key(&key_map)?;
 
                             children
@@ -327,10 +332,8 @@ async fn parse_input_arg(
                         }
 
                         return Ok(DownloadType::Folder(DownloadFolderArgs {
-                            root_folder_name: root_folder_name
-                                .context("Missing root folder node entry")?,
-                            root_folder_id: root_folder_id
-                                .context("Missing root folder node entry")?,
+                            root_folder_name,
+                            root_folder_id: root_node.id.clone(),
                             reference_node_id: folder_url.folder_id.clone(),
                             children,
                         }));
