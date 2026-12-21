@@ -298,10 +298,7 @@ impl Client {
                         })
                         .map_err(|error| PyRuntimeError::new_err(error.to_string()))?;
                     let mut key_map = HashMap::new();
-                    key_map.insert(
-                        fetch_nodes_response.nodes[0].id,
-                        folder_url.folder_key,
-                    );
+                    key_map.insert(fetch_nodes_response.nodes[0].id, folder_url.folder_key);
 
                     let node_entry = fetch_nodes_response
                         .nodes
@@ -346,10 +343,7 @@ impl Client {
                         })
                         .map_err(|error| PyRuntimeError::new_err(error.to_string()))?;
                     let mut key_map = HashMap::new();
-                    key_map.insert(
-                        fetch_nodes_response.nodes[0].id,
-                        folder_url.folder_key,
-                    );
+                    key_map.insert(fetch_nodes_response.nodes[0].id, folder_url.folder_key);
 
                     let folder_entry = fetch_nodes_response
                         .nodes
