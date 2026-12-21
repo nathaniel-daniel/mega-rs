@@ -58,14 +58,14 @@ async fn download_file(
     let attributes = client
         .get_attributes(builder)
         .await
-        .context("failed to get attributes")?;
+        .context("Failed to get attributes")?;
     let decoded_attributes = attributes
         .decode_attributes(args.file_key.key)
-        .context("failed to decode attributes")?;
+        .context("Failed to decode attributes")?;
     let download_url = attributes
         .download_url
         .as_ref()
-        .context("missing download url")?;
+        .context("Missing download url")?;
 
     let output = match output.as_ref() {
         Some(output) => {
@@ -80,7 +80,7 @@ async fn download_file(
 
     if tokio::fs::try_exists(&output)
         .await
-        .with_context(|| format!("failed to check if \"{}\" exists", output.display()))?
+        .with_context(|| format!("Failed to check if \"{}\" exists", output.display()))?
     {
         let file_key = args.file_key.clone();
         let output = output.clone();
@@ -113,7 +113,7 @@ async fn download_file(
     let temp_output = output.with_added_extension("temp");
     let mut output_file = File::create(&temp_output)
         .await
-        .with_context(|| format!("failed to open \"{}\"", temp_output.display()))?;
+        .with_context(|| format!("Failed to open \"{}\"", temp_output.display()))?;
     let mut reader = client
         .download_file(&args.file_key, download_url.as_str())
         .await
@@ -123,7 +123,7 @@ async fn download_file(
     let progress_bar_style_template = "[Time = {elapsed_precise} | ETA = {eta_precise} | Speed = {bytes_per_sec}] {wide_bar} {bytes}/{total_bytes}";
     let progress_bar_style = indicatif::ProgressStyle::default_bar()
         .template(progress_bar_style_template)
-        .expect("invalid progress bar style template");
+        .expect("Invalid progress bar style template");
     progress_bar.set_style(progress_bar_style);
 
     let progress_bar_tick_handle = {
@@ -184,7 +184,7 @@ async fn download_folder(
     let temp_output = output.with_added_extension("temp");
     tokio::fs::create_dir_all(&temp_output)
         .await
-        .context("failed to create temp folder")?;
+        .context("Failed to create temp folder")?;
 
     let mut id_to_path = HashMap::new();
     id_to_path.insert(args.root_folder_id.clone(), temp_output.clone());
@@ -198,7 +198,7 @@ async fn download_folder(
         };
         let parent_path = id_to_path
             .get(&parent_node_id)
-            .context("missing parent path")?
+            .context("Missing parent path")?
             .clone();
 
         for child in children.into_iter() {
@@ -249,7 +249,7 @@ async fn download_folder(
 
     tokio::fs::rename(&temp_output, &output)
         .await
-        .context("failed to rename temp folder")?;
+        .context("Failed to rename temp folder")?;
 
     Ok(())
 }

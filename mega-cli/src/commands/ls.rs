@@ -29,7 +29,7 @@ impl std::str::FromStr for OutputFormat {
         match input {
             "human" => Ok(Self::Human),
             "json" => Ok(Self::Json),
-            _ => bail!("unknown output format \"{input}\""),
+            _ => bail!("Unknown output format \"{input}\""),
         }
     }
 }
@@ -88,7 +88,7 @@ pub async fn exec(client: &mega::EasyClient, options: &Options) -> anyhow::Resul
             options.recursive || parent_id.is_some(),
         )
         .await
-        .context("failed to fetch")?;
+        .context("Failed to fetch")?;
 
     let mut children = HashSet::new();
     if options.recursive

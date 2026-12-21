@@ -276,6 +276,6 @@ mod test {
 
         let mut validator = FileValidator::new(file_key);
         validator.feed(TEST_FILE_BYTES);
-        validator.finish().expect("invalid mac");
+        validator.finish().expect("Invalid mac");
     }
 }

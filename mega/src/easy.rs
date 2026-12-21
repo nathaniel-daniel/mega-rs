@@ -318,19 +318,19 @@ mod test {
 
         let attributes_1 = get_attributes_1_future
             .await
-            .expect("failed to get attributes");
+            .expect("Failed to get attributes");
         assert!(attributes_1.download_url.is_none());
         let attributes_2 = get_attributes_2_future
             .await
-            .expect("failed to get attributes");
+            .expect("Failed to get attributes");
         let file_attributes = attributes_1
             .decode_attributes(TEST_FILE_KEY_KEY_DECODED)
-            .expect("failed to decode attributes");
+            .expect("Failed to decode attributes");
         assert!(file_attributes.name == "Doxygen_docs.zip");
         assert!(attributes_2.download_url.is_some());
         let file_attributes = attributes_2
             .decode_attributes(TEST_FILE_KEY_KEY_DECODED)
-            .expect("failed to decode attributes");
+            .expect("Failed to decode attributes");
         assert!(file_attributes.name == "Doxygen_docs.zip");
     }
     */
@@ -391,16 +391,16 @@ mod test {
         let attributes = client
             .get_attributes(builder)
             .await
-            .expect("failed to get attributes");
-        let url = attributes.download_url.expect("missing download url");
+            .expect("Failed to get attributes");
+        let url = attributes.download_url.expect("Missing download url");
         let mut reader = client
             .download_file_no_verify(&file_key, url.as_str())
             .await
-            .expect("failed to get download stream");
+            .expect("Failed to get download stream");
         let mut file = Vec::with_capacity(1024 * 1024);
         tokio::io::copy(&mut reader, &mut file)
             .await
-            .expect("failed to copy");
+            .expect("Failed to copy");
 
         assert!(file == TEST_FILE_BYTES);
     }
@@ -422,16 +422,16 @@ mod test {
             let attributes = client
                 .get_attributes(builder)
                 .await
-                .expect("failed to get attributes");
-            let url = attributes.download_url.expect("missing download url");
+                .expect("Failed to get attributes");
+            let url = attributes.download_url.expect("Missing download url");
             let mut reader = client
                 .download_file(&file_key, url.as_str())
                 .await
-                .expect("failed to get download stream");
+                .expect("Failed to get download stream");
             let mut file = Vec::with_capacity(1024 * 1024);
             tokio::io::copy(&mut reader, &mut file)
                 .await
-                .expect("failed to copy");
+                .expect("Failed to copy");
 
             assert!(file == TEST_FILE_BYTES);
         }
@@ -444,12 +444,12 @@ mod test {
             let attributes = client
                 .get_attributes(builder)
                 .await
-                .expect("failed to get attributes");
-            let url = attributes.download_url.expect("missing download url");
+                .expect("Failed to get attributes");
+            let url = attributes.download_url.expect("Missing download url");
             let mut reader = client
                 .download_file(&file_key, url.as_str())
                 .await
-                .expect("failed to get download stream");
+                .expect("Failed to get download stream");
             let mut file = Vec::new();
             reader.read_to_end(&mut file).await.unwrap();
 

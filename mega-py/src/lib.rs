@@ -186,7 +186,7 @@ impl FolderEntry {
             .map_err(|error| PyRuntimeError::new_err(error.to_string()))?;
         let folder_url = url
             .as_folder_url()
-            .ok_or_else(|| PyRuntimeError::new_err("parent is not a folder url"))?;
+            .ok_or_else(|| PyRuntimeError::new_err("Parent is not a folder url"))?;
 
         Ok(Node {
             public_id: None,
@@ -341,7 +341,7 @@ impl Client {
                     let folder_entry = fetch_nodes_response
                         .nodes
                         .first()
-                        .ok_or_else(|| PyRuntimeError::new_err("missing files"))?;
+                        .ok_or_else(|| PyRuntimeError::new_err("Missing files"))?;
 
                     let decoded_attributes = folder_entry
                         .decode_attributes(&key_map)
@@ -375,7 +375,7 @@ impl Client {
 
         if url.is_some() && node_id.is_some() {
             return Err(PyValueError::new_err(
-                "url and node_id are mutually exclusive",
+                "Url and node_id are mutually exclusive",
             ));
         }
 
@@ -394,12 +394,12 @@ impl Client {
                 ParsedMegaUrl::Folder(folder_url) => {
                     let child_data = folder_url.child_data.ok_or_else(|| {
                         PyValueError::new_err(
-                            "folder urls without child data are currently unsupported",
+                            "Folder urls without child data are currently unsupported",
                         )
                     })?;
                     if !child_data.is_file {
                         return Err(PyValueError::new_err(
-                            "folder urls with folder child data are currently unsupported",
+                            "Folder urls with folder child data are currently unsupported",
                         ));
                     }
 
@@ -461,7 +461,7 @@ impl Client {
         let file_key = file
             .key
             .as_file_key()
-            .ok_or_else(|| PyRuntimeError::new_err("node is a folder"))?;
+            .ok_or_else(|| PyRuntimeError::new_err("Node is a folder"))?;
 
         let reader = tokio_rt.block_on(async {
             let mut builder = mega::EasyGetAttributesBuilder::new();
@@ -483,7 +483,7 @@ impl Client {
                 .map_err(|error| PyRuntimeError::new_err(error.to_string()))?;
             let download_url = attributes
                 .download_url
-                .ok_or_else(|| PyRuntimeError::new_err("missing download url"))?;
+                .ok_or_else(|| PyRuntimeError::new_err("Missing download url"))?;
 
             let reader = self
                 .client
@@ -569,7 +569,7 @@ impl FileDownload {
                 Some(size) => {
                     buffer.reserve(size);
                     (&mut self.reader)
-                        .take(u64::try_from(size).expect("usize is larger than a u64"))
+                        .take(u64::try_from(size).expect("Usize is larger than a u64"))
                         .read_to_end(&mut buffer)
                         .await?;
                 }
