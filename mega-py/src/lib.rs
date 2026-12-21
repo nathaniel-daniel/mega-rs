@@ -4,6 +4,7 @@ pub use self::model::NodeKind;
 use mega::EasyFileDownloadReader;
 use mega::FileOrFolderKey;
 use mega::FolderKey;
+use mega::NodeIdStr;
 use mega::ParsedMegaUrl;
 use mega::Url;
 use pyo3::exceptions::PyRuntimeError;
@@ -65,8 +66,7 @@ pub struct Node {
     pub public_id: Option<String>,
 
     /// The id of a node.
-    #[pyo3(get)]
-    pub id: Option<String>,
+    pub id: Option<NodeIdStr>,
 
     #[pyo3(get)]
     pub name: String,
@@ -88,6 +88,11 @@ pub struct Node {
 
 #[pymethods]
 impl Node {
+    #[getter]
+    pub fn get_id(&self) -> Option<&str> {
+        self.id.as_deref()
+    }
+
     #[getter]
     pub fn key(&self) -> String {
         self.key.to_string()
@@ -141,12 +146,10 @@ impl Node {
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct FolderEntry {
     /// The id of the node
-    #[pyo3(get)]
-    pub id: String,
+    pub id: NodeIdStr,
 
     /// The id of the parent node
-    #[pyo3(get)]
-    pub parent_id: String,
+    pub parent_id: NodeIdStr,
 
     /// The name of the node
     #[pyo3(get)]
@@ -162,6 +165,16 @@ pub struct FolderEntry {
 
 #[pymethods]
 impl FolderEntry {
+    #[getter]
+    fn get_id(&self) -> &str {
+        self.id.as_str()
+    }
+
+    #[getter]
+    fn get_parent_id(&self) -> &str {
+        self.parent_id.as_str()
+    }
+
     #[getter]
     pub fn get_type(&self) -> &'static str {
         self.kind.as_str()
@@ -368,9 +381,15 @@ impl Client {
     pub fn get_file(
         &self,
         url: Option<&str>,
-        mut node_id: Option<String>,
+        node_id: Option<String>,
         key: Option<&str>,
     ) -> PyResult<Node> {
+        let mut node_id = node_id
+            .as_deref()
+            .map(NodeIdStr::try_from_str)
+            .transpose()
+            .map_err(|_error| PyValueError::new_err("Invalid node_id"))?;
+
         let tokio_rt = get_tokio_rt()?;
 
         if url.is_some() && node_id.is_some() {
@@ -404,7 +423,7 @@ impl Client {
                     }
 
                     if node_id.is_none() {
-                        node_id = Some(child_data.node_id.clone());
+                        node_id = Some(child_data.node_id);
                     }
 
                     reference_node_id = Some(folder_url.folder_id);
@@ -428,7 +447,7 @@ impl Client {
                     builder.public_node_id(public_node_id);
                 }
                 if let Some(node_id) = node_id.as_ref() {
-                    builder.node_id(node_id);
+                    builder.node_id(node_id.as_str());
                 }
                 if let Some(reference_node_id) = reference_node_id.clone() {
                     builder.reference_node_id(reference_node_id);
@@ -442,7 +461,7 @@ impl Client {
 
         Ok(Node {
             public_id: public_file_id,
-            id: node_id.map(|value| value.to_string()),
+            id: node_id,
             name: decoded_attributes.name,
 
             key: file_key.into(),
@@ -470,7 +489,7 @@ impl Client {
                 builder.public_node_id(public_id);
             }
             if let Some(id) = file.id.as_ref() {
-                builder.node_id(id);
+                builder.node_id(id.as_str());
             }
             if let Some(parent_public_id) = file.parent_public_id.clone() {
                 builder.reference_node_id(parent_public_id);
