@@ -1,6 +1,7 @@
 use anyhow::Context;
 use anyhow::bail;
 use clap::Parser;
+use mega::NodeIdStr;
 use mega::Url;
 use std::collections::HashMap;
 use std::collections::HashSet;
@@ -61,10 +62,10 @@ pub struct Options {
 
 #[derive(Debug, serde::Serialize)]
 struct Entry {
-    id: String,
+    id: NodeIdStr,
     name: String,
     kind: mega::FetchNodesNodeKind,
-    parent_id: String,
+    parent_id: NodeIdStr,
     key: mega::FileOrFolderKey,
     public_url: Option<String>,
 }

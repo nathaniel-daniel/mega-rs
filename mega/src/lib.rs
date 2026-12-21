@@ -30,6 +30,7 @@ pub use self::types::FileOrFolderKey;
 pub use self::types::FolderKey;
 pub use self::types::FolderKeyParseError;
 pub use self::types::GetAttributesResponse;
+pub use self::types::NodeIdStr;
 pub use self::types::Response;
 pub use self::types::ResponseData;
 pub use url::Url;

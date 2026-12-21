@@ -1,6 +1,7 @@
 use anyhow::Context;
 use anyhow::ensure;
 use clap::Parser;
+use mega::NodeIdStr;
 use mega::Url;
 use std::collections::HashMap;
 use std::collections::HashSet;
@@ -35,7 +36,7 @@ fn path_ends_with_sep(path: &Path) -> bool {
 struct DownloadFileArgs {
     file_key: mega::FileKey,
     public_node_id: Option<String>,
-    node_id: Option<String>,
+    node_id: Option<NodeIdStr>,
     reference_node_id: Option<String>,
 }
 
@@ -50,7 +51,7 @@ async fn download_file(
         builder.public_node_id(public_node_id);
     }
     if let Some(node_id) = args.node_id {
-        builder.node_id(node_id);
+        builder.node_id(node_id.as_str());
     }
     if let Some(reference_node_id) = args.reference_node_id {
         builder.reference_node_id(reference_node_id);
@@ -154,15 +155,15 @@ async fn download_file(
 #[derive(Debug)]
 struct DownloadFolderArgs {
     root_folder_name: String,
-    root_folder_id: String,
+    root_folder_id: NodeIdStr,
     reference_node_id: String,
-    children: HashMap<String, Vec<DownloadFolderArgsChild>>,
+    children: HashMap<NodeIdStr, Vec<DownloadFolderArgsChild>>,
 }
 
 #[derive(Debug)]
 struct DownloadFolderArgsChild {
     name: String,
-    id: String,
+    id: NodeIdStr,
     key: mega::FileOrFolderKey,
 }
 
@@ -354,12 +355,12 @@ async fn parse_input_arg(
                     .take_file_key()
                     .context("Folder downloads are currently unsupported")?;
 
-                node_id = Some(child_data.node_id.to_string());
+                node_id = Some(child_data.node_id);
                 file_key = Some(node_key.clone());
             }
         }
     } else {
-        node_id = Some(input.to_string());
+        node_id = Some(NodeIdStr::try_from_str(input).context("Invalid node id")?);
     };
 
     let file_key = options_file_key.or(file_key).context("Missing file key")?;

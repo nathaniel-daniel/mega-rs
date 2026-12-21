@@ -2,6 +2,7 @@ use crate::FileKey;
 use crate::FileKeyParseError;
 use crate::FolderKey;
 use crate::FolderKeyParseError;
+use crate::NodeIdStr;
 use url::Url;
 
 /// An error that may occur while parsing a mega url.
@@ -113,7 +114,9 @@ impl TryFrom<&Url> for ParsedMegaUrl {
 
                     Some(ParsedMegaFolderUrlChildData {
                         is_file,
-                        node_id: node_id.to_string(),
+                        node_id: NodeIdStr::try_from_str(node_id).map_err(|_error| {
+                            ParseMegaUrlError::Generic("Invalid child data node id")
+                        })?,
                     })
                 } else {
                     None
@@ -164,7 +167,7 @@ pub struct ParsedMegaFolderUrlChildData {
     pub is_file: bool,
 
     /// The node id.
-    pub node_id: String,
+    pub node_id: NodeIdStr,
 }
 
 #[cfg(test)]
