@@ -958,6 +958,7 @@ dependencies = [
  "clap_complete",
  "indicatif",
  "mega",
+ "nd-util",
  "serde",
  "serde_json",
  "tokio",
@@ -1008,6 +1009,16 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "tempfile",
+]
+
+[[package]]
+name = "nd-util"
+version = "0.0.0"
+source = "git+https://github.com/nathaniel-daniel/nd-util-rs#d259803200209899e28803e8980f964141fa7295"
+dependencies = [
+ "anyhow",
+ "clap",
+ "clap_complete",
 ]
 
 [[package]]
